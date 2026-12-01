@@ -16,7 +16,7 @@ suite("Jinja template completion", () => {
   let languageService: HomeAssistantLanguageService
 
   const entityCompletions: CompletionItem[] = [
-    entityItem("sensor.hall_sensor_temperature_mediacabinet_temperature"),
+    entityItem("sensor.hall_temperature"),
     entityItem("light.dining_room")
   ]
 
@@ -34,7 +34,7 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     assert.ok(
-      labelsOf(result.items).includes("sensor.hall_sensor_temperature_mediacabinet_temperature")
+      labelsOf(result.items).includes("sensor.hall_temperature")
     )
     assert.ok(labelsOf(result.items).includes("light.dining_room"))
   })
@@ -46,12 +46,12 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     const item = result.items.find(
-      (c) => c.label === "sensor.hall_sensor_temperature_mediacabinet_temperature"
+      (c) => c.label === "sensor.hall_temperature"
     )
     assert.ok(item?.textEdit, "should provide a textEdit range")
     assert.strictEqual(
       item.textEdit.newText,
-      "sensor.hall_sensor_temperature_mediacabinet_temperature"
+      "sensor.hall_temperature"
     )
   })
 
@@ -94,7 +94,7 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     assert.ok(
-      labelsOf(result.items).includes("sensor.hall_sensor_temperature_mediacabinet_temperature")
+      labelsOf(result.items).includes("sensor.hall_temperature")
     )
     assert.ok(labelsOf(result.items).includes("light.dining_room"))
   })
@@ -116,7 +116,7 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     assert.ok(
-      labelsOf(result.items).includes("sensor.hall_sensor_temperature_mediacabinet_temperature")
+      labelsOf(result.items).includes("sensor.hall_temperature")
     )
   })
 
@@ -127,7 +127,7 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     assert.ok(
-      labelsOf(result.items).includes("sensor.hall_sensor_temperature_mediacabinet_temperature")
+      labelsOf(result.items).includes("sensor.hall_temperature")
     )
   })
 
@@ -138,7 +138,7 @@ suite("Jinja template completion", () => {
     const result = await languageService.onCompletion(document, position)
 
     assert.ok(
-      labelsOf(result.items).includes("sensor.hall_sensor_temperature_mediacabinet_temperature")
+      labelsOf(result.items).includes("sensor.hall_temperature")
     )
   })
 

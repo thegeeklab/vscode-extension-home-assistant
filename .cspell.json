@@ -116,6 +116,7 @@
     "scripts/schema/lovelace-descriptions.json",
     "scripts/schema/types",
     "src/language-service/src/schemas",
+    "src/language-service/src/completionHelpers/jinja.json",
     "src/language-service/src/types",
     "src/snippets"
   ],
