@@ -32,6 +32,14 @@ import { DomainCompletionContribution } from "./completionHelpers/domains.js"
 import { UuidCompletionContribution } from "./completionHelpers/uuids.js"
 import { SecretsCompletionContribution } from "./completionHelpers/secrets.js"
 import { SelectorCompletionContribution } from "./completionHelpers/selectors.js"
+import {
+  TemplateProviderKey,
+  createJinjaFilterCompletions,
+  createJinjaFunctionCompletions,
+  createJinjaTestCompletions,
+  findTemplateContext,
+  providerFor
+} from "./completionHelpers/templates.js"
 import { DefinitionProvider } from "./definition/definition.js"
 import { HomeAssistantConfiguration } from "./haConfig/haConfig.js"
 import { Includetype } from "./haConfig/dto.js"
@@ -1852,6 +1860,11 @@ export class HomeAssistantLanguageService {
     }
 
     try {
+      const templateCompletions = await this.getTemplateCompletions(textDocument, position)
+      if (templateCompletions.length > 0) {
+        return CompletionList.create(templateCompletions, false)
+      }
+
       const currentCompletions: CompletionList = await this.yamlLanguageService.doComplete(
         textDocument,
         position,
@@ -2697,6 +2710,94 @@ export class HomeAssistantLanguageService {
     }
 
     return definitions
+  }
+
+  /**
+   * Provides completions inside Jinja templates. The schema-based engine cannot
+   * complete within a plain string scalar, so this path resolves the template
+   * context and delegates to the appropriate Home Assistant registry (entities,
+   * areas, ...) or to static Jinja function/filter lists.
+   */
+  private getTemplateCompletions = async (
+    document: TextDocument,
+    position: Position
+  ): Promise<CompletionItem[]> => {
+    const context = findTemplateContext(document, position)
+    if (context === null) {
+      return []
+    }
+
+    const replacementRange = this.getTemplateReplacementRange(document, context.cursorOffset)
+
+    const provider = providerFor(context.functionName, context.argumentIndex)
+    if (provider !== null) {
+      const completions = await this.getProviderCompletions(provider)
+      return this.withReplacementRange(completions, replacementRange)
+    }
+
+    // Inside a string literal or inside a function argument list that has no
+    // registry provider, there is nothing sensible to complete.
+    if (context.inString || context.functionName !== null) {
+      return []
+    }
+
+    if (context.afterPipe) {
+      return this.withReplacementRange(createJinjaFilterCompletions(), replacementRange)
+    }
+
+    if (context.afterIs) {
+      return this.withReplacementRange(createJinjaTestCompletions(), replacementRange)
+    }
+
+    return this.withReplacementRange(createJinjaFunctionCompletions(), replacementRange)
+  }
+
+  private getProviderCompletions = (provider: TemplateProviderKey): Promise<CompletionItem[]> => {
+    switch (provider) {
+      case "entities":
+        return this.haConnection.getEntityCompletions()
+      case "areas":
+        return this.haConnection.getAreaCompletions()
+      case "devices":
+        return this.haConnection.getDeviceCompletions()
+      case "floors":
+        return this.haConnection.getFloorCompletions()
+      case "labels":
+        return this.haConnection.getLabelCompletions()
+      case "domains":
+        return this.haConnection.getDomainCompletions()
+      case "services":
+        return this.haConnection.getServiceCompletions()
+      default:
+        // `providerFor` returns an unchecked value from jinja.json, so an
+        // unknown provider key must degrade to no completions instead of a
+        // TypeError on the undefined lookup.
+        return Promise.resolve([])
+    }
+  }
+
+  private getTemplateReplacementRange = (document: TextDocument, cursorOffset: number): Range => {
+    const text = document.getText()
+    let start = cursorOffset
+    while (start > 0 && /[a-zA-Z0-9_.]/.test(text[start - 1])) {
+      start--
+    }
+    return Range.create(document.positionAt(start), document.positionAt(cursorOffset))
+  }
+
+  private withReplacementRange = (
+    completions: CompletionItem[],
+    range: Range
+  ): CompletionItem[] => {
+    return completions.map((completion) => {
+      const insertText = completion.insertText ?? completion.label
+      return {
+        ...completion,
+        insertText,
+        filterText: insertText,
+        textEdit: TextEdit.replace(range, insertText)
+      }
+    })
   }
 
   private getSecretsCompletion = async (
