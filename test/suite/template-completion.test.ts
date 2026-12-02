@@ -33,9 +33,7 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "states('sensor.hall")
     const result = await languageService.onCompletion(document, position)
 
-    assert.ok(
-      labelsOf(result.items).includes("sensor.hall_temperature")
-    )
+    assert.ok(labelsOf(result.items).includes("sensor.hall_temperature"))
     assert.ok(labelsOf(result.items).includes("light.dining_room"))
   })
 
@@ -45,14 +43,9 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "states('sensor.hall")
     const result = await languageService.onCompletion(document, position)
 
-    const item = result.items.find(
-      (c) => c.label === "sensor.hall_temperature"
-    )
+    const item = result.items.find((c) => c.label === "sensor.hall_temperature")
     assert.ok(item?.textEdit, "should provide a textEdit range")
-    assert.strictEqual(
-      item.textEdit.newText,
-      "sensor.hall_temperature"
-    )
+    assert.strictEqual(item.textEdit.newText, "sensor.hall_temperature")
   })
 
   test("suggests Jinja functions in an expression", async () => {
@@ -93,9 +86,7 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "'light.a', ")
     const result = await languageService.onCompletion(document, position)
 
-    assert.ok(
-      labelsOf(result.items).includes("sensor.hall_temperature")
-    )
+    assert.ok(labelsOf(result.items).includes("sensor.hall_temperature"))
     assert.ok(labelsOf(result.items).includes("light.dining_room"))
   })
 
@@ -115,9 +106,7 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "entity_name('sensor.hall")
     const result = await languageService.onCompletion(document, position)
 
-    assert.ok(
-      labelsOf(result.items).includes("sensor.hall_temperature")
-    )
+    assert.ok(labelsOf(result.items).includes("sensor.hall_temperature"))
   })
 
   test("works inside a statement block", async () => {
@@ -126,9 +115,7 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "states('sensor.hall")
     const result = await languageService.onCompletion(document, position)
 
-    assert.ok(
-      labelsOf(result.items).includes("sensor.hall_temperature")
-    )
+    assert.ok(labelsOf(result.items).includes("sensor.hall_temperature"))
   })
 
   test("detects templates spanning multiple lines", async () => {
@@ -137,9 +124,7 @@ suite("Jinja template completion", () => {
     const position = findPosition(content, "states('sensor.hall")
     const result = await languageService.onCompletion(document, position)
 
-    assert.ok(
-      labelsOf(result.items).includes("sensor.hall_temperature")
-    )
+    assert.ok(labelsOf(result.items).includes("sensor.hall_temperature"))
   })
 
   test("does not suggest entities for a non-entity argument", async () => {
