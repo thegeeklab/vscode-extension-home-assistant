@@ -770,7 +770,7 @@
   },
   "dependencies": {
     "axios": "1.22.0",
-    "home-assistant-js-websocket": "9.9.0",
+    "home-assistant-js-websocket": "9.10.0",
     "uuid": "14.0.3",
     "vscode-json-languageservice": "5.7.2",
     "vscode-languageclient": "12.0.0",
