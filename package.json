@@ -8,7 +8,7 @@
   "pricing": "Free",
   "type": "module",
   "engines": {
-    "vscode": "^1.118.0",
+    "vscode": "^1.120.0",
     "node": ">=26"
   },
   "categories": [
@@ -748,7 +748,7 @@
     "@eslint/js": "10.0.1",
     "@types/mocha": "10.0.10",
     "@types/node": "26.x",
-    "@types/vscode": "1.118.0",
+    "@types/vscode": "1.120.0",
     "@types/ws": "8.18.2",
     "@typescript-eslint/eslint-plugin": "8.74.0",
     "@typescript-eslint/parser": "8.74.0",
