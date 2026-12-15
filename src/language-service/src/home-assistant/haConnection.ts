@@ -1,4 +1,10 @@
-import { CompletionItem, CompletionItemKind, MarkupContent } from "vscode-languageserver-protocol"
+import {
+  CompletionItem,
+  CompletionItemKind,
+  Emitter,
+  Event,
+  MarkupContent
+} from "vscode-languageserver-protocol"
 import axios, { Method } from "axios"
 import {
   type Connection,
@@ -243,6 +249,19 @@ export class HaConnection implements IHaConnection {
   // Event callbacks for connection status
   public onConnectionEstablished: ((info: { name?: string; version?: string }) => void) | undefined
   public onConnectionFailed: ((error: string) => void) | undefined
+
+  // Fires when the set of known entities changes (entities added or removed),
+  // so consumers can re-validate documents that reference entity ids. This is
+  // the modern Emitter/Event pattern used across VS Code language servers.
+  private readonly _onDidChangeEntities = new Emitter<void>()
+  public readonly onDidChangeEntities: Event<void> = this._onDidChangeEntities.event
+
+  // Debounce entity-change notifications so a burst of updates (e.g. many
+  // entities re-appearing after a restart) triggers a single notification.
+  private entitiesChangedDebounce: NodeJS.Timeout | undefined
+
+  // Track the last known entity id set to detect additions and removals.
+  private lastEntityIdSet: Set<string> | undefined
 
   // Track the last entity count to avoid logging duplicate messages
   private lastEntityCount: number | undefined
@@ -918,7 +937,8 @@ export class HaConnection implements IHaConnection {
         // Subscribe to entities and update cache on every change
         // This prevents memory churn from creating new promise values on each update
         this.unsubscribeEntities = subscribeEntities(this.connection, (entities) => {
-          const entityCount = Object.keys(entities).length
+          const entityIds = Object.keys(entities)
+          const entityCount = entityIds.length
 
           // Only log if the entity count has changed
           if (this.lastEntityCount !== entityCount) {
@@ -942,12 +962,42 @@ export class HaConnection implements IHaConnection {
           // This is more memory-efficient than creating new promises on each update
           this.currentEntitiesCache = entities
 
+          // Detect when the entity id set changes (entities added or removed)
+          // so open documents can be re-validated. Skipped on the initial load:
+          // connection establishment already triggers a validation pass.
+          const entityIdSet = new Set(entityIds)
+          const isInitialLoad = this.lastEntityIdSet === undefined
+          const changed =
+            !isInitialLoad &&
+            (entityIdSet.size !== this.lastEntityIdSet!.size ||
+              entityIds.some((id) => !this.lastEntityIdSet!.has(id)))
+          this.lastEntityIdSet = entityIdSet
+
+          if (changed) {
+            this.notifyEntitiesChanged()
+          }
+
           // Only resolve the promise once (on first load)
           resolve(entities)
         })
       }
     )
     return this.hassEntities
+  }
+
+  /**
+   * Debounced notification that the entity id set changed. Firing is coalesced
+   * so a burst of updates (e.g. entities re-appearing after a Home Assistant
+   * restart) results in a single event for consumers.
+   */
+  private notifyEntitiesChanged = (): void => {
+    if (this.entitiesChangedDebounce !== undefined) {
+      clearTimeout(this.entitiesChangedDebounce)
+    }
+    this.entitiesChangedDebounce = setTimeout(() => {
+      this.entitiesChangedDebounce = undefined
+      this._onDidChangeEntities.fire(undefined)
+    }, 500)
   }
 
   private getHassEntityRegistryInternal = async (): Promise<HassEntityRegistry> => {
@@ -1622,6 +1672,14 @@ export class HaConnection implements IHaConnection {
     // Clear caches to release memory immediately on disconnect
     this.currentEntitiesCache = undefined
     this.currentServicesCache = undefined
+
+    // Reset entity-change tracking so the next subscription is treated as the
+    // initial load, and drop any pending entity-change notification.
+    this.lastEntityIdSet = undefined
+    if (this.entitiesChangedDebounce !== undefined) {
+      clearTimeout(this.entitiesChangedDebounce)
+      this.entitiesChangedDebounce = undefined
+    }
 
     this.connection.close()
     this.connection = undefined

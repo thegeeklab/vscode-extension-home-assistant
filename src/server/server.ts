@@ -135,11 +135,8 @@ connection.onInitialize(async (params) => {
     definitionProviders,
     await SchemaServiceForIncludes.create(),
     sendDiagnostics,
-    async () => {
-      for (const d of documents.all()) {
-        const diagnostics = await homeAssistantLanguageService.getDiagnostics(d)
-        sendDiagnostics(d.uri, diagnostics)
-      }
+    () => {
+      void validateAllDocuments()
     },
     () => {
       void sendDiscoveredFiles()
@@ -147,22 +144,34 @@ connection.onInitialize(async (params) => {
     configurationService
   )
 
+  // Re-validate every open document. Used after schema changes, when the Home
+  // Assistant connection is (re-)established, and when the set of known
+  // entities changes so entity diagnostics don't go stale.
+  const validateAllDocuments = async () => {
+    for (const d of documents.all()) {
+      try {
+        const diagnostics = await homeAssistantLanguageService.getDiagnostics(d)
+        sendDiagnostics(d.uri, diagnostics)
+      } catch (error) {
+        console.error(`Failed to refresh diagnostics for ${d.uri}: ${error}`)
+      }
+    }
+  }
+
   // Setup handlers to notify client about connection status
   haConnection.onConnectionEstablished = (info) => {
     console.log("Home Assistant connection established, notifying client")
     void connection.sendNotification("ha_connected", info)
     // Re-validate open documents now that registry data is available
-    void (async () => {
-      for (const d of documents.all()) {
-        try {
-          const diagnostics = await homeAssistantLanguageService.getDiagnostics(d)
-          sendDiagnostics(d.uri, diagnostics)
-        } catch (error) {
-          console.error(`Failed to refresh diagnostics for ${d.uri}: ${error}`)
-        }
-      }
-    })()
+    void validateAllDocuments()
   }
+
+  // Re-validate when entities are added or removed (e.g. an integration
+  // re-publishes its entities after a restart), otherwise "unknown-entity"
+  // diagnostics persist even though the entity now exists.
+  haConnection.onDidChangeEntities(() => {
+    void validateAllDocuments()
+  })
 
   haConnection.onConnectionFailed = (error) => {
     console.log("Home Assistant connection failed, notifying client")
